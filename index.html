@@ -300,7 +300,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================================
@@ -409,9 +409,9 @@
     let gameState = createDefaultGameState();
     let db = null;
     let auth = null;
-    let currentUser = null;
     let gameDocRef = null;
     let isCloudReady = false;
+    let lastCloudError = '';
     let unsubscribeSnapshot = null;
 
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'christmas-treasure-hunt-default';
@@ -488,75 +488,79 @@
           console.warn('Auth persistence fallback:', persistErr);
         }
 
-        // Strict public data path so both iPad Teacher Panel and Laptop Projector View synchronize seamlessly
-        gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'treasure_hunt_sessions', 'active_classroom');
-
-        onAuthStateChanged(auth, async (user) => {
-          if (!user) return;
-          currentUser = user;
-
-          try {
-            // Check if initial document exists; if not, seed it once
-            const snap = await getDoc(gameDocRef);
-            if (!snap.exists()) {
-              await setDoc(gameDocRef, createDefaultGameState());
-            } else {
-              gameState = normalizeState(snap.data());
-            }
-
-            isCloudReady = true;
-            updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
-            renderApp();
-
-            if (unsubscribeSnapshot) unsubscribeSnapshot();
-
-            // Real-time listener (includeMetadataChanges ensures immediate live updates across iPad & Laptop)
-            unsubscribeSnapshot = onSnapshot(
-              gameDocRef,
-              { includeMetadataChanges: true },
-              (docSnap) => {
-                if (docSnap.exists()) {
-                  const incoming = normalizeState(docSnap.data());
-                  if ((incoming.updatedAt || 0) >= (gameState.updatedAt || 0) || !docSnap.metadata.hasPendingWrites) {
-                    gameState = incoming;
-                    renderApp();
-                  }
-                  if (!docSnap.metadata.fromCache) {
-                    updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
-                  }
-                }
-              },
-              (error) => {
-                console.error('Firestore listener error:', error);
-                updateSyncBadge('Sync Interrupted', 'bg-red-400');
-              }
-            );
-          } catch (syncErr) {
-            console.error('Firestore setup error:', syncErr);
-            updateSyncBadge('Sync Error — Check Rules', 'bg-red-400');
+        // Try signing in anonymously (if disabled in Firebase Console, still proceed to Firestore in case rules are open)
+        try {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else if (!auth.currentUser) {
+            await signInAnonymously(auth);
           }
-        });
-
-        // Authenticate FIRST before attaching Firestore listeners or writing
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else if (!auth.currentUser) {
-          await signInAnonymously(auth);
+        } catch (authErr) {
+          console.warn('Auth notice:', authErr.code || authErr.message);
+          lastCloudError = authErr.code || authErr.message;
         }
+
+        // Top-level Firestore path so standard Firebase rules work immediately on GitHub Pages
+        gameDocRef = doc(db, 'treasure_hunt_sessions', 'active_classroom');
+
+        // Seed initial state if document does not exist yet
+        const snap = await getDoc(gameDocRef);
+        if (!snap.exists()) {
+          await setDoc(gameDocRef, createDefaultGameState());
+        } else {
+          gameState = normalizeState(snap.data());
+        }
+
+        isCloudReady = true;
+        lastCloudError = '';
+        updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
+        renderApp();
+
+        if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+        // Real-time listener for instant updates across iPad Teacher Panel & Laptop Projector View
+        unsubscribeSnapshot = onSnapshot(
+          gameDocRef,
+          { includeMetadataChanges: true },
+          (docSnap) => {
+            if (docSnap.exists()) {
+              const incoming = normalizeState(docSnap.data());
+              if ((incoming.updatedAt || 0) >= (gameState.updatedAt || 0) || !docSnap.metadata.hasPendingWrites) {
+                gameState = incoming;
+                renderApp();
+              }
+              isCloudReady = true;
+              lastCloudError = '';
+              if (!docSnap.metadata.fromCache) {
+                updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
+              }
+            }
+          },
+          (error) => {
+            console.error('Firestore listener error:', error);
+            isCloudReady = false;
+            lastCloudError = error.code || error.message;
+            updateSyncBadge(`Sync Error (${error.code || 'blocked'})`, 'bg-red-400');
+          }
+        );
       } catch (err) {
         console.error('Firebase initialization failed:', err);
-        updateSyncBadge('Local Mode Active', 'bg-amber-400');
+        isCloudReady = false;
+        lastCloudError = err.code || err.message || 'unknown';
+        updateSyncBadge(`Offline (${lastCloudError})`, 'bg-red-400');
         renderApp();
       }
     }
 
     // Re-sync immediately when iPad wakes from sleep or tab becomes visible again
     document.addEventListener('visibilitychange', async () => {
-      if (document.visibilityState === 'visible' && isCloudReady && gameDocRef) {
+      if (document.visibilityState === 'visible' && gameDocRef) {
         try {
           const freshSnap = await getDoc(gameDocRef);
           if (freshSnap.exists()) {
             gameState = normalizeState(freshSnap.data());
+            isCloudReady = true;
+            lastCloudError = '';
             renderApp();
             updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
           }
@@ -585,15 +589,21 @@
         syncChannel.postMessage({ type: 'STATE_UPDATE', state: gameState });
       }
 
-      if (isCloudReady && currentUser && gameDocRef) {
+      if (gameDocRef) {
         try {
           await setDoc(gameDocRef, gameState);
+          if (!isCloudReady) {
+            isCloudReady = true;
+            lastCloudError = '';
+            updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
+          }
         } catch (err) {
           console.error('Failed to persist state to Firestore:', err);
-          showToast('Cloud save warning: Check connection.', 'error');
+          isCloudReady = false;
+          lastCloudError = err.code || err.message;
+          updateSyncBadge(`Sync Error (${lastCloudError})`, 'bg-red-400');
+          showToast(`Cloud save blocked (${lastCloudError}) — check Firestore rules.`, 'error');
         }
-      } else {
-        showToast('Not connected to Cloud yet — check internet or Firebase rules.', 'error');
       }
     }
 
