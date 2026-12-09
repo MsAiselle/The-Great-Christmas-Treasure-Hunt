@@ -1,0 +1,2395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Great Christmas Treasure Hunt</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;500;600;700;800&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pine-dark: #0b291e;
+      --pine-mid: #144533;
+      --cranberry: #9e1b24;
+      --cranberry-bright: #c82333;
+      --gold: #eab308;
+      --gold-light: #fef08a;
+      --cream: #fdfbf7;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #164e3a 0%, #0b291e 65%, #061812 100%);
+      color: #fdfbf7;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-festive {
+      font-family: 'Mountains of Christmas', cursive;
+    }
+
+    .font-royal {
+      font-family: 'Cinzel Decorative', serif;
+    }
+
+    /* Falling Snow Canvas */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .app-layer {
+      position: relative;
+      z-index: 10;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(11, 41, 30, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(234, 179, 8, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(234, 179, 8, 0.75);
+    }
+
+    /* Card Glow & Holiday Borders */
+    .holiday-card {
+      background: linear-gradient(145deg, rgba(20, 69, 51, 0.88), rgba(11, 41, 30, 0.94));
+      border: 1px solid rgba(234, 179, 8, 0.35);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+    }
+
+    .holiday-card-crimson {
+      background: linear-gradient(145deg, rgba(158, 27, 36, 0.9), rgba(96, 14, 20, 0.95));
+      border: 1px solid rgba(254, 240, 138, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .gold-shimmer {
+      background: linear-gradient(90deg, #ca8a04, #fef08a, #eab308);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(234, 179, 8, 0.35); }
+      50% { box-shadow: 0 0 34px rgba(234, 179, 8, 0.75); }
+    }
+    .animate-gold-glow {
+      animation: pulseGlow 2.4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-emerald-950">
+  <!-- Ambient Snowfall Background -->
+  <canvas id="snow-canvas"></canvas>
+
+  <!-- Toast / Custom Notification Banner -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Main Application Shell -->
+  <div id="app" class="app-layer min-h-screen flex flex-col">
+    <!-- Top Navigation Bar -->
+    <header class="border-b border-amber-400/30 bg-emerald-950/85 backdrop-blur-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand Title -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 border-2 border-amber-300 flex items-center justify-center text-2xl shadow-lg">
+            🎄
+          </div>
+          <div>
+            <h1 class="font-festive text-2xl sm:text-3xl font-bold tracking-wide text-amber-300 leading-none">
+              The Great Christmas Treasure Hunt
+            </h1>
+            <div class="flex items-center gap-2 mt-1 text-xs text-emerald-200/80">
+              <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-900/90 border border-emerald-500/40 text-emerald-300">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="sync-status-text">Connecting Cloud...</span>
+              </span>
+              <span id="session-pill" class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-200 font-medium">
+                Mission 1 • Round 1
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- View Mode Controls & Utilities -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-mode-teacher" onclick="switchViewMode('teacher')"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border">
+            <span>🎛️</span>
+            <span>Teacher Panel</span>
+          </button>
+
+          <button id="btn-mode-projector" onclick="switchViewMode('projector')"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border">
+            <span>📽️</span>
+            <span>Projector View</span>
+          </button>
+
+          <button id="btn-fullscreen" onclick="toggleFullscreen()" title="Toggle Fullscreen"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition flex items-center gap-1.5">
+            <span>⛶</span>
+            <span id="fullscreen-text" class="hidden md:inline">Fullscreen</span>
+          </button>
+
+          <button onclick="openProjectorWindow()" title="Open synchronized Projector View in a second browser window"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition flex items-center gap-1.5">
+            <span>↗️</span>
+            <span class="hidden md:inline">Second Window</span>
+          </button>
+
+          <button id="btn-rules-drawer" onclick="toggleRulesModal(true)"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 border border-emerald-500/40 transition flex items-center gap-1.5">
+            <span>📜</span>
+            <span class="hidden sm:inline">Rules & Scoring</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area (Dynamically Rendered) -->
+    <main id="main-content" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6">
+      <div class="flex flex-col items-center justify-center py-24 text-center">
+        <div class="text-5xl mb-4 animate-bounce">🎅</div>
+        <p class="font-festive text-3xl text-amber-300">Preparing Santa's Workshop...</p>
+        <p class="text-sm text-emerald-200/75 mt-1">Synchronizing game state with Firebase</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Rules & Quick Reference Modal -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+    <div class="holiday-card rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-pop">
+      <div class="px-6 py-4 bg-gradient-to-r from-red-900/90 to-emerald-950 border-b border-amber-400/30 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">📜</span>
+          <h2 class="font-festive text-2xl sm:text-3xl text-amber-300 font-bold">Teacher's Quick Rules & Scoring Guide</h2>
+        </div>
+        <button onclick="toggleRulesModal(false)" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-lg">✕</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-6 text-sm text-emerald-50">
+        <!-- Evaluation Order -->
+        <div class="bg-emerald-950/80 border border-amber-400/30 rounded-2xl p-4">
+          <h3 class="text-amber-300 font-bold text-base mb-2">⚡ Exact Round Evaluation Order</h3>
+          <ol class="list-decimal list-inside space-y-1 text-emerald-100/90">
+            <li><strong>Santa</strong> hides 1 present at one of the 3 locations (<em>Christmas Tree, North Pole, Santa's Sleigh</em>).</li>
+            <li><strong>Reindeer Police</strong> protects 1 location from the Grinch.</li>
+            <li><strong>Grinch</strong> attempts to steal the present (+5 if unguarded at Santa's location; -2 if stopped by Police; 0 otherwise).</li>
+            <li><strong>Reindeer Police</strong> earns +6 if stopping Grinch at Santa's location; +1 if guarding Santa's location without Grinch; 0 otherwise.</li>
+            <li><strong>Elf & Snowman</strong> search equally for any remaining present (not stolen by Grinch): +4 if alone at Santa's location, +2 each if both find it together, 0 otherwise.</li>
+            <li><strong>Santa</strong> earns +3 if Elf or Snowman finds the present, -1 if Grinch steals it, 0 if nobody finds it.</li>
+          </ol>
+        </div>
+
+        <!-- Scoring Matrix Table -->
+        <div>
+          <h3 class="text-amber-300 font-bold text-base mb-2">📊 Character Scoring Reference</h3>
+          <div class="overflow-x-auto rounded-2xl border border-emerald-600/40">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-emerald-900/90 text-amber-200 text-xs uppercase">
+                  <th class="p-3">Character</th>
+                  <th class="p-3">Full Success</th>
+                  <th class="p-3">Partial Success</th>
+                  <th class="p-3">Failure</th>
+                  <th class="p-3">Penalty</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-emerald-700/40 bg-emerald-950/60">
+                <tr>
+                  <td class="p-3 font-bold">🎅 Santa</td>
+                  <td class="p-3 text-emerald-300 font-bold">+3 (Elf/Snowman finds)</td>
+                  <td class="p-3 text-slate-400">—</td>
+                  <td class="p-3">0 (Nobody finds)</td>
+                  <td class="p-3 text-red-400 font-bold">-1 (Stolen by Grinch)</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-bold">👺 Grinch</td>
+                  <td class="p-3 text-emerald-300 font-bold">+5 (Steals present)</td>
+                  <td class="p-3 text-slate-400">—</td>
+                  <td class="p-3">0 (Wrong location)</td>
+                  <td class="p-3 text-red-400 font-bold">-2 (Stopped by Police)</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-bold">🦌 Reindeer Police</td>
+                  <td class="p-3 text-emerald-300 font-bold">+6 (Stops Grinch at present)</td>
+                  <td class="p-3 text-amber-300 font-bold">+1 (Guards present, no Grinch)</td>
+                  <td class="p-3">0 (Guards empty location)</td>
+                  <td class="p-3 text-slate-400">—</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-bold">🧝 Elf</td>
+                  <td class="p-3 text-emerald-300 font-bold">+4 (Finds alone)</td>
+                  <td class="p-3 text-amber-300 font-bold">+2 (Shares with Snowman)</td>
+                  <td class="p-3">0 (Wrong or stolen)</td>
+                  <td class="p-3 text-slate-400">—</td>
+                </tr>
+                <tr>
+                  <td class="p-3 font-bold">⛄ Snowman</td>
+                  <td class="p-3 text-emerald-300 font-bold">+4 (Finds alone)</td>
+                  <td class="p-3 text-amber-300 font-bold">+2 (Shares with Elf)</td>
+                  <td class="p-3">0 (Wrong or stolen)</td>
+                  <td class="p-3 text-slate-400">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Voting & Tie-Breaker Rules -->
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="bg-red-950/50 border border-red-400/30 rounded-2xl p-4">
+            <h4 class="text-amber-300 font-bold mb-1">🕵️ "Who is the Grinch?" Bonus</h4>
+            <p class="text-xs text-emerald-100/90 leading-relaxed">
+              After Round 3, all 5 groups write a secret guess (cannot vote for themselves). The Grinch is discovered <strong>only if</strong> the Grinch's group receives strictly more votes than any other group (ties favor the Grinch). Innocent groups guessing right earn <strong>+3</strong>; an undiscovered Grinch earns <strong>+3</strong>.
+            </p>
+          </div>
+          <div class="bg-amber-950/40 border border-amber-400/30 rounded-2xl p-4">
+            <h4 class="text-amber-300 font-bold mb-1">🏆 Fairness & Grand Finale</h4>
+            <p class="text-xs text-emerald-100/90 leading-relaxed">
+              Character scores reset each mission, while <strong>Group Totals carry over across all missions</strong> (including negative points). Rotate character cards between missions so every group plays all 5 roles over 5 missions.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces window.confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="holiday-card rounded-3xl max-w-md w-full p-6 animate-pop border-2 border-amber-400/50">
+      <div class="text-3xl mb-2" id="confirm-icon">⚠️</div>
+      <h3 class="text-xl font-bold text-amber-300 mb-2" id="confirm-title">Confirm Action</h3>
+      <p class="text-sm text-emerald-100/90 mb-6" id="confirm-message">Are you sure?</p>
+      <div class="flex justify-end gap-3">
+        <button onclick="closeConfirmModal(false)" class="px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-emerald-200 font-semibold text-sm border border-emerald-600/40">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" onclick="closeConfirmModal(true)" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm shadow-lg">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase & Game Engine Module -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONSTANTS & GAME DEFINITIONS
+    // =========================================================================
+    const CHARACTERS = [
+      { id: 'Santa', name: 'Santa', subtitle: 'The Gift Hider', emoji: '🎅', color: 'from-red-600 to-red-800', badge: 'bg-red-500/20 text-red-200 border-red-400/40' },
+      { id: 'Grinch', name: 'Grinch', subtitle: 'The Gift Thief', emoji: '👺', color: 'from-lime-600 to-emerald-800', badge: 'bg-lime-500/20 text-lime-200 border-lime-400/40' },
+      { id: 'Police', name: 'Reindeer Police', subtitle: 'The Gift Guardian', emoji: '🦌', color: 'from-amber-600 to-yellow-800', badge: 'bg-amber-500/20 text-amber-200 border-amber-400/40' },
+      { id: 'Elf', name: 'Elf', subtitle: 'The Treasure Hunter', emoji: '🧝', color: 'from-emerald-600 to-teal-800', badge: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' },
+      { id: 'Snowman', name: 'Snowman', subtitle: 'The Treasure Hunter', emoji: '⛄', color: 'from-sky-500 to-blue-700', badge: 'bg-sky-500/20 text-sky-200 border-sky-400/40' }
+    ];
+
+    // Reveal Order specified in Section 6: Santa -> Elf -> Snowman -> Reindeer Police -> Grinch
+    const REVEAL_ORDER = ['Santa', 'Elf', 'Snowman', 'Police', 'Grinch'];
+
+    const LOCATIONS = [
+      { id: 'Christmas Tree', name: 'Christmas Tree', emoji: '🎄', desc: 'Sparkling ornaments & evergreen branches' },
+      { id: 'North Pole', name: 'North Pole', emoji: '🧭', desc: 'Snowy workshop at the top of the world' },
+      { id: "Santa's Sleigh", name: "Santa's Sleigh", emoji: '🛷', desc: 'Loaded and ready for midnight flight' }
+    ];
+
+    // Planned 5-mission rotation schedule from Section 11
+    const ROTATION_SCHEDULE = [
+      { 1: 'Santa', 2: 'Grinch', 3: 'Police', 4: 'Elf', 5: 'Snowman' },
+      { 1: 'Grinch', 2: 'Police', 3: 'Elf', 4: 'Snowman', 5: 'Santa' },
+      { 1: 'Police', 2: 'Elf', 3: 'Snowman', 4: 'Santa', 5: 'Grinch' },
+      { 1: 'Elf', 2: 'Snowman', 3: 'Santa', 4: 'Grinch', 5: 'Police' },
+      { 1: 'Snowman', 2: 'Santa', 3: 'Grinch', 4: 'Police', 5: 'Elf' }
+    ];
+
+    const TIE_BREAKER_WORDS = [
+      { scrambled: 'W - S - O - N - M - A - N', answer: 'SNOWMAN', hint: 'A frosty treasure hunter made of three snowballs' },
+      { scrambled: 'R - E - I - N - D - E - E - R', answer: 'REINDEER', hint: 'North Pole guardian that pulls Santa’s sleigh' },
+      { scrambled: 'M - I - S - T - L - E - T - O - E', answer: 'MISTLETOE', hint: 'Festive holiday plant hung above doorways' },
+      { scrambled: 'G - I - N - G - E - R - B - R - E - A - D', answer: 'GINGERBREAD', hint: 'Spiced Christmas cookie house or man' },
+      { scrambled: 'N - O - R - T - H - P - O - L - E', answer: 'NORTH POLE', hint: 'One of the three secret hiding locations' }
+    ];
+
+    // =========================================================================
+    // 2. INITIAL STATE FACTORY
+    // =========================================================================
+    function createDefaultGameState() {
+      return {
+        missionNumber: 1,
+        roundNumber: 1, // 1, 2, or 3
+        // Stage flow:
+        // 'setup' -> 'round_input' -> 'round_reveal' -> 'round_scoreboard' -> 'round_reminder'
+        // -> 'grinch_vote' -> 'mission_final' -> 'character_swap' -> 'grand_finale'
+        stage: 'setup',
+        // Group -> Character mapping for current mission
+        assignments: { 1: 'Santa', 2: 'Grinch', 3: 'Police', 4: 'Elf', 5: 'Snowman' },
+        // Track past roles per group to warn/prevent repeats within a 5-mission cycle
+        roleHistory: { 1: [], 2: [], 3: [], 4: [], 5: [] },
+        // Locations Santa used in the current mission
+        santaUsedLocations: [],
+        // Current round secret choices: { Santa: 'Christmas Tree', ... }
+        currentChoices: { Santa: '', Grinch: '', Police: '', Elf: '', Snowman: '' },
+        // Calculated results for the current round
+        lastRoundResult: null,
+        // Step-by-step reveal index (0 to 5, where 5 means all 5 revealed)
+        revealStep: 0,
+        // Character mission scores: { Santa: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 }, ... }
+        missionScores: {
+          Santa: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Grinch: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Police: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Elf: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Snowman: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 }
+        },
+        // Grinch voting: { 1: 2, 2: 4, ... } (Group X votes for Group Y)
+        grinchVotes: { 1: '', 2: '', 3: '', 4: '', 5: '' },
+        votingSummary: null,
+        // Reveal secret group-to-character roles on Projector at the end of a mission
+        missionRolesRevealed: false,
+        // Guard to prevent transferring mission points to group totals more than once
+        pointsTransferred: false,
+        // Cumulative group scores across all missions (never resets until full game reset)
+        groupTotals: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+        // Completed missions history: [{ mission: 1, groupScores: {1: 8, ...}, assignments: {...}, rounds: [...] }]
+        missionHistory: [],
+        // Current mission's round logs (private teacher history)
+        currentMissionRounds: [],
+        // Tie-breaker state for Grand Finale
+        tieBreaker: {
+          active: false,
+          wordIndex: 0,
+          revealed: false,
+          tiedGroups: [],
+          crownedGroup: null
+        },
+        updatedAt: Date.now()
+      };
+    }
+
+    // =========================================================================
+    // 3. FIREBASE & LOCAL SYNC INITIALIZATION
+    // =========================================================================
+    const urlParams = new URLSearchParams(window.location.search);
+    let viewMode = urlParams.get('mode') === 'projector' ? 'projector' : 'teacher';
+    let gameState = createDefaultGameState();
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let gameDocRef = null;
+    let isCloudReady = false;
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'christmas-treasure-hunt-default';
+
+    // BroadcastChannel for ultra-fast local multi-tab sync alongside Firestore
+    const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`gc_treasure_hunt_${appId}`) : null;
+    if (syncChannel) {
+      syncChannel.onmessage = (event) => {
+        if (event.data && event.data.type === 'STATE_UPDATE' && event.data.state) {
+          gameState = normalizeState(event.data.state);
+          renderApp();
+        }
+      };
+    }
+
+    function normalizeState(raw) {
+      const def = createDefaultGameState();
+      return {
+        ...def,
+        ...raw,
+        assignments: { ...def.assignments, ...(raw.assignments || {}) },
+        roleHistory: { ...def.roleHistory, ...(raw.roleHistory || {}) },
+        currentChoices: { ...def.currentChoices, ...(raw.currentChoices || {}) },
+        missionScores: {
+          Santa: { ...def.missionScores.Santa, ...(raw.missionScores?.Santa || {}) },
+          Grinch: { ...def.missionScores.Grinch, ...(raw.missionScores?.Grinch || {}) },
+          Police: { ...def.missionScores.Police, ...(raw.missionScores?.Police || {}) },
+          Elf: { ...def.missionScores.Elf, ...(raw.missionScores?.Elf || {}) },
+          Snowman: { ...def.missionScores.Snowman, ...(raw.missionScores?.Snowman || {}) }
+        },
+        grinchVotes: { ...def.grinchVotes, ...(raw.grinchVotes || {}) },
+        groupTotals: { ...def.groupTotals, ...(raw.groupTotals || {}) },
+        tieBreaker: { ...def.tieBreaker, ...(raw.tieBreaker || {}) },
+        santaUsedLocations: Array.isArray(raw.santaUsedLocations) ? raw.santaUsedLocations : [],
+        missionHistory: Array.isArray(raw.missionHistory) ? raw.missionHistory : [],
+        currentMissionRounds: Array.isArray(raw.currentMissionRounds) ? raw.currentMissionRounds : [],
+        missionRolesRevealed: Boolean(raw.missionRolesRevealed)
+      };
+    }
+
+    async function initFirebase() {
+      // Render UI immediately so Teacher Panel & Projector View always work without delay
+      renderApp();
+
+      try {
+        // Your web app's Firebase configuration
+        const defaultFirebaseConfig = {
+          apiKey: "AIzaSyD6ImZLe9ofJZ0u4WWm6BRZ12-laiEQSAo",
+          authDomain: "christmas-treasure-hunt-d6810.firebaseapp.com",
+          projectId: "christmas-treasure-hunt-d6810",
+          storageBucket: "christmas-treasure-hunt-d6810.firebasestorage.app",
+          messagingSenderId: "794543377780",
+          appId: "1:794543377780:web:0a689398f53a45cf32b021",
+          measurementId: "G-4FWZW0Q6XT"
+        };
+
+        const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+          ? JSON.parse(__firebase_config)
+          : defaultFirebaseConfig;
+
+        const app = initializeApp(firebaseConfig);
+        try {
+          getAnalytics(app);
+        } catch (analyticsErr) {
+          console.warn('Analytics skipped:', analyticsErr);
+        }
+
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // RULE 3: Authenticate FIRST before attaching Firestore listeners or writing
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) {
+          updateSyncBadge('Offline Fallback', 'bg-amber-400');
+          renderApp();
+          return;
+        }
+
+        // RULE 1: Strict public data path so both Teacher and Projector windows synchronize seamlessly
+        gameDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'treasure_hunt_sessions', 'active_classroom');
+
+        // Check if initial document exists; if not, seed it
+        const snap = await getDoc(gameDocRef);
+        if (!snap.exists()) {
+          await setDoc(gameDocRef, createDefaultGameState());
+        } else {
+          gameState = normalizeState(snap.data());
+        }
+
+        isCloudReady = true;
+        updateSyncBadge('Cloud Synced (Live)', 'bg-emerald-400');
+        renderApp();
+
+        // Real-time listener for instant updates across Teacher iPad & Projector display
+        onSnapshot(
+          gameDocRef,
+          (docSnap) => {
+            if (docSnap.exists()) {
+              gameState = normalizeState(docSnap.data());
+              renderApp();
+            }
+          },
+          (error) => {
+            console.error('Firestore listener error:', error);
+            updateSyncBadge('Sync Interrupted', 'bg-red-400');
+          }
+        );
+      } catch (err) {
+        console.error('Firebase initialization failed:', err);
+        updateSyncBadge('Local Mode Active', 'bg-amber-400');
+        renderApp();
+      }
+    }
+
+    function updateSyncBadge(text, dotColorClass) {
+      const label = document.getElementById('sync-status-text');
+      const badge = document.getElementById('sync-badge');
+      if (label) label.textContent = text;
+      if (badge) {
+        const dot = badge.querySelector('span:first-child');
+        if (dot) dot.className = `w-2 h-2 rounded-full ${dotColorClass} animate-pulse`;
+      }
+    }
+
+    async function saveGameState(newState) {
+      newState.updatedAt = Date.now();
+      gameState = normalizeState(newState);
+      renderApp();
+
+      if (syncChannel) {
+        syncChannel.postMessage({ type: 'STATE_UPDATE', state: gameState });
+      }
+
+      if (isCloudReady && currentUser && gameDocRef) {
+        try {
+          await setDoc(gameDocRef, gameState);
+        } catch (err) {
+          console.error('Failed to persist state to Firestore:', err);
+          showToast('Cloud save warning: Check connection.', 'error');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. CORE SCORING & STORY ENGINE (EXACT RULES FROM SECTIONS 3, 5, 6, 9)
+    // =========================================================================
+    function evaluateRound(choices, roundNum) {
+      const santaLoc = choices.Santa;
+      const policeLoc = choices.Police;
+      const grinchLoc = choices.Grinch;
+      const elfLoc = choices.Elf;
+      const snowmanLoc = choices.Snowman;
+
+      const pts = { Santa: 0, Grinch: 0, Police: 0, Elf: 0, Snowman: 0 };
+      const stories = { Santa: '', Grinch: '', Police: '', Elf: '', Snowman: '' };
+
+      // Step 1 & 2: Santa hides present; Police protects location
+      const policeAtPresent = (policeLoc === santaLoc);
+      const grinchAtPresent = (grinchLoc === santaLoc);
+
+      // Step 3: Grinch attempts to steal
+      let presentStolen = false;
+      if (grinchAtPresent) {
+        if (policeAtPresent) {
+          // Stopped by Reindeer Police!
+          pts.Grinch = -2;
+          stories.Grinch = 'The Grinch was stopped by the Reindeer Police!';
+        } else {
+          // Successfully steals the present!
+          presentStolen = true;
+          pts.Grinch = 5;
+          stories.Grinch = 'The Grinch successfully stole the present!';
+        }
+      } else {
+        pts.Grinch = 0;
+        stories.Grinch = 'The Grinch failed to steal a present.';
+      }
+
+      // Step 3b: Reindeer Police scoring
+      if (policeAtPresent && grinchAtPresent) {
+        pts.Police = 6;
+        stories.Police = 'The Police successfully saved the present!';
+      } else if (policeAtPresent && !grinchAtPresent) {
+        pts.Police = 1;
+        stories.Police = 'The Police protected the present, but the Grinch searched elsewhere.';
+      } else {
+        pts.Police = 0;
+        stories.Police = 'The Police protected an empty location.';
+      }
+
+      // Step 4 & 5: Elf & Snowman search equally for remaining present
+      const elfFound = (!presentStolen && elfLoc === santaLoc);
+      const snowmanFound = (!presentStolen && snowmanLoc === santaLoc);
+
+      if (elfFound && snowmanFound) {
+        pts.Elf = 2;
+        pts.Snowman = 2;
+        stories.Elf = 'The Elf and Snowman found the present together!';
+        stories.Snowman = 'The Snowman and Elf found the present together!';
+      } else if (elfFound) {
+        pts.Elf = 4;
+        stories.Elf = 'The Elf found the hidden present alone!';
+      } else if (snowmanFound) {
+        pts.Snowman = 4;
+        stories.Snowman = 'The Snowman found the hidden present alone!';
+      }
+
+      if (!elfFound) {
+        if (presentStolen && elfLoc === santaLoc) {
+          stories.Elf = 'The Elf found no present because it was stolen.';
+        } else {
+          stories.Elf = 'The Elf searched the wrong location.';
+        }
+      }
+
+      if (!snowmanFound) {
+        if (presentStolen && snowmanLoc === santaLoc) {
+          stories.Snowman = 'The Snowman found no present because it was stolen.';
+        } else {
+          stories.Snowman = 'The Snowman searched the wrong location.';
+        }
+      }
+
+      // Step 6: Santa scoring
+      if (presentStolen) {
+        pts.Santa = -1;
+        stories.Santa = "Santa's present was stolen!";
+      } else if (elfFound || snowmanFound) {
+        pts.Santa = 3;
+        stories.Santa = 'Santa hid a present, and someone found it!';
+      } else {
+        pts.Santa = 0;
+        stories.Santa = 'Santa hid a present, but nobody found it.';
+      }
+
+      return {
+        round: roundNum,
+        choices: { ...choices },
+        points: pts,
+        stories,
+        presentStolen
+      };
+    }
+
+    function evaluateGrinchVoting(votes, assignments) {
+      // Find which group number is the Grinch
+      let grinchGroup = null;
+      for (let g = 1; g <= 5; g++) {
+        if (assignments[g] === 'Grinch') {
+          grinchGroup = g;
+          break;
+        }
+      }
+
+      // Count votes received per group
+      const voteCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      for (let voter = 1; voter <= 5; voter++) {
+        const target = Number(votes[voter]);
+        if (target >= 1 && target <= 5) {
+          voteCounts[target] = (voteCounts[target] || 0) + 1;
+        }
+      }
+
+      // Determine highest vote count
+      const maxVotes = Math.max(...Object.values(voteCounts));
+      const topGroups = [1, 2, 3, 4, 5].filter(g => voteCounts[g] === maxVotes && maxVotes > 0);
+
+      // Grinch is discovered ONLY if Grinch's group strictly receives more votes than any other group
+      const grinchDiscovered = (topGroups.length === 1 && topGroups[0] === grinchGroup);
+
+      // Calculate bonus points per character
+      const characterBonuses = { Santa: 0, Grinch: 0, Police: 0, Elf: 0, Snowman: 0 };
+      const groupOutcomes = {};
+
+      for (let g = 1; g <= 5; g++) {
+        const charId = assignments[g];
+        const votedFor = Number(votes[g]);
+        if (g === grinchGroup) {
+          const bonus = grinchDiscovered ? 0 : 3;
+          characterBonuses[charId] = bonus;
+          groupOutcomes[g] = {
+            character: charId,
+            votedFor,
+            bonus,
+            reason: grinchDiscovered ? 'Discovered by the class (0 pts)' : 'Remained undiscovered! (+3 pts)'
+          };
+        } else {
+          const guessedRight = (votedFor === grinchGroup);
+          const bonus = guessedRight ? 3 : 0;
+          characterBonuses[charId] = bonus;
+          groupOutcomes[g] = {
+            character: charId,
+            votedFor,
+            bonus,
+            reason: guessedRight ? 'Correctly identified the Grinch! (+3 pts)' : 'Guessed wrong group (0 pts)'
+          };
+        }
+      }
+
+      return {
+        grinchGroup,
+        voteCounts,
+        grinchDiscovered,
+        characterBonuses,
+        groupOutcomes
+      };
+    }
+
+    // =========================================================================
+    // 5. TEACHER ACTION HANDLERS (EXPOSED GLOBALLY)
+    // =========================================================================
+    window.switchViewMode = function (mode) {
+      viewMode = mode;
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', mode);
+      window.history.replaceState({}, '', url);
+      renderApp();
+    };
+
+    window.toggleFullscreen = function () {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch((err) => {
+          console.warn('Fullscreen request failed:', err);
+        });
+      } else if (document.exitFullscreen) {
+        document.exitFullscreen().catch((err) => {
+          console.warn('Exit fullscreen failed:', err);
+        });
+      }
+    };
+
+    document.addEventListener('fullscreenchange', () => {
+      const label = document.getElementById('fullscreen-text');
+      if (label) {
+        label.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
+      }
+    });
+
+    window.openProjectorWindow = function () {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'projector');
+      window.open(url.toString(), 'ChristmasTreasureHuntProjector', 'width=1280,height=800');
+      showToast('Opened synchronized Projector Window!', 'success');
+    };
+
+    window.toggleRulesModal = function (show) {
+      const modal = document.getElementById('rules-modal');
+      if (!modal) return;
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    let pendingConfirmCallback = null;
+    function askConfirmation({ title, message, icon = '⚠️', okText = 'Confirm' }, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-icon').textContent = icon;
+      document.getElementById('confirm-ok-btn').textContent = okText;
+      pendingConfirmCallback = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    window.closeConfirmModal = function (confirmed) {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (confirmed && typeof pendingConfirmCallback === 'function') {
+        pendingConfirmCallback();
+      }
+      pendingConfirmCallback = null;
+    };
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-800 border-emerald-400 text-white',
+        error: 'bg-red-800 border-red-400 text-white',
+        info: 'bg-amber-800 border-amber-400 text-amber-50'
+      };
+      const el = document.createElement('div');
+      el.className = `px-4 py-3 rounded-2xl border shadow-xl text-sm font-semibold animate-pop ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // --- Setup & Role Assignment ---
+    window.updateAssignment = function (groupNum, charId) {
+      const nextAssignments = { ...gameState.assignments };
+      // If another group already has charId, swap them automatically for convenience
+      const existingGroup = Object.keys(nextAssignments).find(g => Number(g) !== groupNum && nextAssignments[g] === charId);
+      if (existingGroup) {
+        nextAssignments[existingGroup] = nextAssignments[groupNum];
+      }
+      nextAssignments[groupNum] = charId;
+      saveGameState({ ...gameState, assignments: nextAssignments });
+    };
+
+    window.smartRotateRoles = function () {
+      // Find the next rotation index based on missionNumber
+      const cycleIndex = (gameState.missionNumber - 1) % ROTATION_SCHEDULE.length;
+      const planned = ROTATION_SCHEDULE[cycleIndex];
+      saveGameState({ ...gameState, assignments: { ...planned } });
+      showToast(`Applied planned rotation for Mission ${gameState.missionNumber}!`, 'success');
+    };
+
+    window.startMission = function () {
+      // Validate all 5 unique characters are assigned
+      const assignedChars = Object.values(gameState.assignments);
+      const uniqueChars = new Set(assignedChars);
+      if (uniqueChars.size !== 5) {
+        showToast('Each of the 5 groups must have a unique character!', 'error');
+        return;
+      }
+
+      // Record roles into roleHistory for this 5-mission cycle
+      const nextHistory = { ...gameState.roleHistory };
+      for (let g = 1; g <= 5; g++) {
+        const currentCycle = Math.floor((gameState.missionNumber - 1) / 5);
+        const past = Array.isArray(nextHistory[g]) ? nextHistory[g] : [];
+        // Keep history entries for current 5-mission block
+        const cycleSlice = past.slice(currentCycle * 5);
+        nextHistory[g] = [...past.slice(0, currentCycle * 5), ...cycleSlice, gameState.assignments[g]];
+      }
+
+      saveGameState({
+        ...gameState,
+        roleHistory: nextHistory,
+        roundNumber: 1,
+        stage: 'round_input',
+        santaUsedLocations: [],
+        currentChoices: { Santa: '', Grinch: '', Police: '', Elf: '', Snowman: '' },
+        lastRoundResult: null,
+        revealStep: 0,
+        missionScores: {
+          Santa: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Grinch: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Police: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Elf: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Snowman: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 }
+        },
+        grinchVotes: { 1: '', 2: '', 3: '', 4: '', 5: '' },
+        votingSummary: null,
+        missionRolesRevealed: false,
+        pointsTransferred: false,
+        currentMissionRounds: []
+      });
+    };
+
+    // --- Round Input & Calculation ---
+    window.selectCharacterLocation = function (charId, locName) {
+      const nextChoices = { ...gameState.currentChoices, [charId]: locName };
+      saveGameState({ ...gameState, currentChoices: nextChoices });
+    };
+
+    window.calculateAndStartReveal = function () {
+      const missing = CHARACTERS.filter(c => !gameState.currentChoices[c.id]);
+      if (missing.length > 0) {
+        showToast(`Please record choices for: ${missing.map(m => m.name).join(', ')}`, 'error');
+        return;
+      }
+
+      const roundNum = gameState.roundNumber;
+      const result = evaluateRound(gameState.currentChoices, roundNum);
+      const roundKey = `r${roundNum}`;
+
+      // Update missionScores
+      const nextScores = JSON.parse(JSON.stringify(gameState.missionScores));
+      for (const c of CHARACTERS) {
+        const cid = c.id;
+        const prevTotal = nextScores[cid].total;
+        const earned = result.points[cid];
+        result.previousTotals = result.previousTotals || {};
+        result.newTotals = result.newTotals || {};
+        result.previousTotals[cid] = prevTotal;
+        nextScores[cid][roundKey] = earned;
+        nextScores[cid].total = prevTotal + earned;
+        result.newTotals[cid] = nextScores[cid].total;
+      }
+
+      // Track Santa's used location
+      const nextSantaUsed = Array.from(new Set([...gameState.santaUsedLocations, gameState.currentChoices.Santa]));
+      const nextRoundsLog = [...gameState.currentMissionRounds, result];
+
+      saveGameState({
+        ...gameState,
+        stage: 'round_reveal',
+        lastRoundResult: result,
+        revealStep: 1, // Reveal first character (Santa) immediately
+        missionScores: nextScores,
+        santaUsedLocations: nextSantaUsed,
+        currentMissionRounds: nextRoundsLog
+      });
+    };
+
+    window.revealNextCharacter = function () {
+      const nextStep = Math.min(5, (gameState.revealStep || 0) + 1);
+      saveGameState({ ...gameState, revealStep: nextStep });
+    };
+
+    window.revealAllCharacters = function () {
+      saveGameState({ ...gameState, revealStep: 5 });
+    };
+
+    window.showRoundScoreboard = function () {
+      saveGameState({ ...gameState, stage: 'round_scoreboard' });
+    };
+
+    window.proceedAfterScoreboard = function () {
+      if (gameState.roundNumber < 3) {
+        saveGameState({ ...gameState, stage: 'round_reminder' });
+      } else {
+        // After Round 3 -> Final Challenge: Who is the Grinch?
+        saveGameState({
+          ...gameState,
+          stage: 'grinch_vote',
+          grinchVotes: { 1: '', 2: '', 3: '', 4: '', 5: '' },
+          votingSummary: null
+        });
+      }
+    };
+
+    window.startNextRound = function () {
+      const nextRound = gameState.roundNumber + 1;
+      saveGameState({
+        ...gameState,
+        roundNumber: nextRound,
+        stage: 'round_input',
+        currentChoices: { Santa: '', Grinch: '', Police: '', Elf: '', Snowman: '' },
+        lastRoundResult: null,
+        revealStep: 0
+      });
+    };
+
+    // --- Final Challenge: Who is the Grinch? ---
+    window.recordGrinchVote = function (voterGroup, targetGroup) {
+      if (Number(voterGroup) === Number(targetGroup)) {
+        showToast('Groups cannot vote for themselves!', 'error');
+        return;
+      }
+      const nextVotes = { ...gameState.grinchVotes, [voterGroup]: Number(targetGroup) };
+      saveGameState({ ...gameState, grinchVotes: nextVotes });
+    };
+
+    window.calculateGrinchVotingBonus = function () {
+      for (let g = 1; g <= 5; g++) {
+        if (!gameState.grinchVotes[g]) {
+          showToast(`Please record Group ${g}'s secret vote!`, 'error');
+          return;
+        }
+      }
+
+      const summary = evaluateGrinchVoting(gameState.grinchVotes, gameState.assignments);
+      const nextScores = JSON.parse(JSON.stringify(gameState.missionScores));
+
+      for (const c of CHARACTERS) {
+        const cid = c.id;
+        const bonus = summary.characterBonuses[cid] || 0;
+        nextScores[cid].bonus = bonus;
+        nextScores[cid].total = nextScores[cid].r1 + nextScores[cid].r2 + nextScores[cid].r3 + bonus;
+      }
+
+      saveGameState({
+        ...gameState,
+        stage: 'mission_final',
+        votingSummary: summary,
+        missionScores: nextScores,
+        missionRolesRevealed: false
+      });
+    };
+
+    window.toggleMissionRolesReveal = function () {
+      const nextRevealed = !gameState.missionRolesRevealed;
+      saveGameState({
+        ...gameState,
+        missionRolesRevealed: nextRevealed
+      });
+      showToast(
+        nextRevealed ? 'Secret roles revealed on Projector!' : 'Secret roles hidden on Projector.',
+        'info'
+      );
+    };
+
+    // --- Transfer Points to Group Totals (Strictly Once) ---
+    window.transferMissionPointsToGroups = function () {
+      if (gameState.pointsTransferred) {
+        showToast('Points for this mission have already been transferred!', 'info');
+        return;
+      }
+
+      const nextGroupTotals = { ...gameState.groupTotals };
+      const missionGroupBreakdown = {};
+
+      for (let g = 1; g <= 5; g++) {
+        const charId = gameState.assignments[g];
+        const charTotal = gameState.missionScores[charId]?.total || 0;
+        missionGroupBreakdown[g] = charTotal;
+        nextGroupTotals[g] = (nextGroupTotals[g] || 0) + charTotal;
+      }
+
+      const historyEntry = {
+        mission: gameState.missionNumber,
+        groupScores: missionGroupBreakdown,
+        assignments: { ...gameState.assignments },
+        rounds: [...gameState.currentMissionRounds],
+        votingSummary: gameState.votingSummary
+      };
+
+      saveGameState({
+        ...gameState,
+        groupTotals: nextGroupTotals,
+        pointsTransferred: true,
+        missionHistory: [...gameState.missionHistory, historyEntry]
+      });
+      showToast(`Mission ${gameState.missionNumber} points safely added to Group Totals!`, 'success');
+    };
+
+    // --- Exchange Cards & Start Next Mission ---
+    window.prepareNextMissionSwap = function () {
+      if (!gameState.pointsTransferred) {
+        showToast('Please transfer mission points to Group Totals first!', 'error');
+        return;
+      }
+      const nextMission = gameState.missionNumber + 1;
+      const cycleIndex = (nextMission - 1) % ROTATION_SCHEDULE.length;
+      const suggestedAssignments = { ...ROTATION_SCHEDULE[cycleIndex] };
+
+      saveGameState({
+        ...gameState,
+        missionNumber: nextMission,
+        roundNumber: 1,
+        stage: 'character_swap',
+        assignments: suggestedAssignments,
+        santaUsedLocations: [],
+        currentChoices: { Santa: '', Grinch: '', Police: '', Elf: '', Snowman: '' },
+        lastRoundResult: null,
+        revealStep: 0,
+        missionScores: {
+          Santa: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Grinch: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Police: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Elf: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 },
+          Snowman: { r1: 0, r2: 0, r3: 0, bonus: 0, total: 0 }
+        },
+        grinchVotes: { 1: '', 2: '', 3: '', 4: '', 5: '' },
+        votingSummary: null,
+        missionRolesRevealed: false,
+        pointsTransferred: false,
+        currentMissionRounds: []
+      });
+    };
+
+    // --- Grand Finale & Sudden Death Tie-Breaker ---
+    window.triggerGrandFinale = function () {
+      if (!gameState.pointsTransferred && gameState.stage === 'mission_final') {
+        showToast('Please transfer Mission points to Group Totals before ending the game!', 'error');
+        return;
+      }
+
+      // Compute rankings and detect first-place ties
+      const rankings = getRankedGroups();
+      const topScore = rankings[0].total;
+      const tiedFirst = rankings.filter(r => r.total === topScore).map(r => r.group);
+
+      saveGameState({
+        ...gameState,
+        stage: 'grand_finale',
+        tieBreaker: {
+          active: tiedFirst.length > 1,
+          wordIndex: 0,
+          revealed: false,
+          tiedGroups: tiedFirst,
+          crownedGroup: tiedFirst.length === 1 ? tiedFirst[0] : null
+        }
+      });
+    };
+
+    window.revealTieBreakerAnswer = function () {
+      saveGameState({
+        ...gameState,
+        tieBreaker: { ...gameState.tieBreaker, revealed: true }
+      });
+    };
+
+    window.nextTieBreakerWord = function () {
+      const nextIdx = ((gameState.tieBreaker?.wordIndex || 0) + 1) % TIE_BREAKER_WORDS.length;
+      saveGameState({
+        ...gameState,
+        tieBreaker: { ...gameState.tieBreaker, wordIndex: nextIdx, revealed: false }
+      });
+    };
+
+    window.crownTieBreakerWinner = function (groupNum) {
+      saveGameState({
+        ...gameState,
+        tieBreaker: { ...gameState.tieBreaker, crownedGroup: Number(groupNum) }
+      });
+      showToast(`Group ${groupNum} crowned Grand Christmas Champion!`, 'success');
+    };
+
+    window.resetEntireGame = function () {
+      askConfirmation(
+        {
+          title: 'Reset Entire Classroom Game?',
+          message: 'This will erase all mission scores, group totals, and history to start fresh for a new class.',
+          icon: '🎄',
+          okText: 'Reset Everything'
+        },
+        () => {
+          const fresh = createDefaultGameState();
+          saveGameState(fresh);
+          showToast('Game reset for a brand new class!', 'success');
+        }
+      );
+    };
+
+    // =========================================================================
+    // 6. HELPER COMPUTATIONS
+    // =========================================================================
+    function getCharacterMeta(charId) {
+      return CHARACTERS.find(c => c.id === charId) || CHARACTERS[0];
+    }
+
+    function getRankedGroups() {
+      const arr = [1, 2, 3, 4, 5].map(g => ({
+        group: g,
+        total: gameState.groupTotals[g] || 0
+      }));
+      arr.sort((a, b) => b.total - a.total || a.group - b.group);
+      return arr;
+    }
+
+    function formatSignedPoints(val) {
+      if (val > 0) return `+${val}`;
+      return `${val}`;
+    }
+
+    // =========================================================================
+    // 7. RENDERING ENGINE (TEACHER CONTROL PANEL & CLASSROOM PROJECTOR VIEW)
+    // =========================================================================
+    function renderApp() {
+      // Update header buttons & pill
+      const btnTeacher = document.getElementById('btn-mode-teacher');
+      const btnProjector = document.getElementById('btn-mode-projector');
+      const sessionPill = document.getElementById('session-pill');
+
+      if (sessionPill) {
+        sessionPill.textContent = gameState.stage === 'grand_finale'
+          ? '🏆 GRAND FINALE'
+          : `Mission ${gameState.missionNumber} • Round ${gameState.roundNumber} of 3`;
+      }
+
+      if (btnTeacher && btnProjector) {
+        if (viewMode === 'teacher') {
+          btnTeacher.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border bg-amber-400 text-emerald-950 border-amber-300 shadow-md';
+          btnProjector.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border bg-emerald-900/70 hover:bg-emerald-800 text-emerald-100 border-emerald-500/40';
+        } else {
+          btnProjector.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border bg-red-600 text-white border-amber-300 shadow-md';
+          btnTeacher.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border bg-emerald-900/70 hover:bg-emerald-800 text-emerald-100 border-emerald-500/40';
+        }
+      }
+
+      const main = document.getElementById('main-content');
+      if (!main) return;
+
+      if (viewMode === 'projector') {
+        main.innerHTML = renderProjectorView();
+      } else {
+        main.innerHTML = renderTeacherView();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // A. CLASSROOM PROJECTOR PUBLIC DISPLAY
+    // -------------------------------------------------------------------------
+    function renderProjectorView() {
+      const stage = gameState.stage;
+
+      // 1. Setup / Character Swap screen
+      if (stage === 'setup' || stage === 'character_swap') {
+        const isSwap = stage === 'character_swap';
+        return `
+          <div class="space-y-8 animate-pop">
+            <div class="holiday-card-crimson rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden">
+              <div class="text-5xl sm:text-6xl mb-4">${isSwap ? '🔄🃏' : '🎄✨'}</div>
+              <p class="uppercase tracking-widest text-amber-300 font-bold text-sm mb-2">
+                Mission ${gameState.missionNumber}
+              </p>
+              <h2 class="font-festive text-4xl sm:text-6xl font-bold text-white mb-4">
+                ${isSwap ? 'CHARACTER SWAP!' : 'GET READY FOR MISSION ' + gameState.missionNumber + '!'}
+              </h2>
+              <p class="text-lg sm:text-xl text-amber-100/90 max-w-2xl mx-auto">
+                ${isSwap
+                  ? 'Return your character card. Receive a different secret character. Do not reveal your old or new character. Your group keeps ALL its points!'
+                  : 'Five secret characters. Hidden presents. Different missions. Keep your character card secret and work together!'}
+              </p>
+            </div>
+
+            <!-- 5 Secret Characters Showcase -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+              ${CHARACTERS.map(c => `
+                <div class="holiday-card rounded-3xl p-5 text-center flex flex-col items-center justify-between">
+                  <div class="w-16 h-16 rounded-2xl bg-gradient-to-br ${c.color} border-2 border-amber-300/60 flex items-center justify-center text-4xl shadow-lg mb-3">
+                    ${c.emoji}
+                  </div>
+                  <h3 class="font-bold text-lg text-amber-200">${c.name}</h3>
+                  <p class="text-xs text-emerald-200/80 mt-1">${c.subtitle}</p>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Classroom Rules Reminder -->
+            <div class="holiday-card rounded-3xl p-6">
+              <h3 class="font-festive text-2xl sm:text-3xl text-amber-300 text-center mb-4">📜 Important Classroom Rules</h3>
+              <div class="grid sm:grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-3.5 text-center">🤫 Keep your character a secret</div>
+                <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-3.5 text-center">🗣️ Discuss quietly with your group</div>
+                <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-3.5 text-center">🪧 Write ONE location on your whiteboard</div>
+                <div class="bg-emerald-950/70 border border-emerald-500/30 rounded-2xl p-3.5 text-center">🙈 Never show your answer to other groups</div>
+              </div>
+            </div>
+
+            ${isSwap ? `
+              <div class="grid lg:grid-cols-2 gap-6">
+                ${renderProjectorCumulativeGroupScoreboard()}
+                ${renderProjectorCompletedMissionsLog()}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      // 2. Active Round Discussion & Whiteboard Writing
+      if (stage === 'round_input') {
+        return `
+          <div class="space-y-8 animate-pop">
+            <div class="holiday-card rounded-3xl p-8 sm:p-10 text-center">
+              <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-600/80 border border-amber-300 text-amber-100 font-bold text-sm mb-4">
+                <span>🎯 MISSION ${gameState.missionNumber}</span>
+                <span>•</span>
+                <span>ROUND ${gameState.roundNumber} OF 3</span>
+              </div>
+              <h2 class="font-festive text-4xl sm:text-6xl font-bold text-amber-300 mb-3">
+                Choose Your Secret Location!
+              </h2>
+              <p class="text-base sm:text-lg text-emerald-100/90 max-w-2xl mx-auto">
+                Discuss quietly with your group and write ONE of the three secret locations on your whiteboard.
+              </p>
+            </div>
+
+            <!-- Three Secret Locations -->
+            <div class="grid md:grid-cols-3 gap-6">
+              ${LOCATIONS.map(loc => `
+                <div class="holiday-card rounded-3xl p-8 text-center border-2 border-amber-400/40 hover:border-amber-300 transition">
+                  <div class="text-6xl sm:text-7xl mb-4">${loc.emoji}</div>
+                  <h3 class="font-festive text-3xl sm:text-4xl font-bold text-amber-300 mb-2">${loc.name}</h3>
+                  <p class="text-sm text-emerald-200/85">${loc.desc}</p>
+                </div>
+              `).join('')}
+            </div>
+
+            ${renderPublicCharacterScoreboard()}
+          </div>
+        `;
+      }
+
+      // 3. Step-by-Step Round Story Reveal
+      if (stage === 'round_reveal' && gameState.lastRoundResult) {
+        const res = gameState.lastRoundResult;
+        const step = gameState.revealStep || 1;
+        const revealedChars = REVEAL_ORDER.slice(0, step);
+
+        return `
+          <div class="space-y-6 animate-pop">
+            <div class="text-center">
+              <span class="px-4 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold text-xs uppercase tracking-wider">
+                Mission ${gameState.missionNumber} • Round ${gameState.roundNumber} Results
+              </span>
+              <h2 class="font-festive text-4xl sm:text-5xl font-bold text-amber-300 mt-2">
+                What Happened to Our Christmas Characters?
+              </h2>
+              <p class="text-xs sm:text-sm text-emerald-200/75 mt-1">
+                Secret locations and group identities remain hidden!
+              </p>
+            </div>
+
+            <div class="space-y-3 max-w-4xl mx-auto">
+              ${REVEAL_ORDER.map((cid, idx) => {
+                const c = getCharacterMeta(cid);
+                const isRevealed = idx < step;
+                const pts = res.points[cid];
+                const story = res.stories[cid];
+                const ptsBadge = pts > 0
+                  ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400'
+                  : pts < 0
+                    ? 'bg-red-500/25 text-red-300 border-red-400'
+                    : 'bg-slate-700/40 text-slate-300 border-slate-500/40';
+
+                if (!isRevealed) {
+                  return `
+                    <div class="holiday-card rounded-2xl p-5 flex items-center justify-between opacity-55">
+                      <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-emerald-950 border border-emerald-600/40 flex items-center justify-center text-2xl">
+                          ${c.emoji}
+                        </div>
+                        <div>
+                          <div class="font-bold text-lg text-emerald-200">${c.name}</div>
+                          <div class="text-xs text-emerald-300/60 italic">Waiting for teacher reveal...</div>
+                        </div>
+                      </div>
+                      <span class="px-3 py-1 rounded-xl bg-emerald-950 text-emerald-400/60 text-sm font-bold">? pts</span>
+                    </div>
+                  `;
+                }
+
+                return `
+                  <div class="holiday-card rounded-2xl p-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-4 border-2 border-amber-300/60 animate-pop">
+                    <div class="flex items-center gap-4">
+                      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${c.color} border-2 border-amber-300 flex items-center justify-center text-3xl shadow-md shrink-0">
+                        ${c.emoji}
+                      </div>
+                      <div>
+                        <div class="font-bold text-lg text-amber-200">${c.name}</div>
+                        <div class="text-base sm:text-lg font-semibold text-white mt-0.5">${story}</div>
+                      </div>
+                    </div>
+                    <div class="px-4 py-2 rounded-2xl border-2 font-extrabold text-xl shrink-0 ${ptsBadge}">
+                      ${formatSignedPoints(pts)} pts
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Updated Character Scoreboard after Round
+      if (stage === 'round_scoreboard') {
+        return `
+          <div class="space-y-6 animate-pop max-w-4xl mx-auto">
+            <div class="text-center">
+              <h2 class="font-festive text-4xl sm:text-5xl font-bold text-amber-300">
+                Mission ${gameState.missionNumber} — Round ${gameState.roundNumber} Scoreboard
+              </h2>
+              <p class="text-sm text-emerald-200/80 mt-1">Public Character Standings (Group identities remain secret)</p>
+            </div>
+            ${renderPublicCharacterScoreboard(true)}
+          </div>
+        `;
+      }
+
+      // 5. Get Ready Reminder for Round 2 or Round 3
+      if (stage === 'round_reminder') {
+        const nextRound = gameState.roundNumber + 1;
+        const isFinalRound = nextRound === 3;
+        return `
+          <div class="max-w-3xl mx-auto animate-pop">
+            <div class="holiday-card-crimson rounded-3xl p-8 sm:p-12 text-center border-2 border-amber-300 animate-gold-glow">
+              <div class="text-6xl mb-4">${isFinalRound ? '🎁🔥' : '🎄✨'}</div>
+              <p class="uppercase tracking-widest text-amber-300 font-bold text-sm mb-2">
+                Mission ${gameState.missionNumber}
+              </p>
+              <h2 class="font-festive text-5xl sm:text-6xl font-bold text-white mb-6">
+                GET READY! ROUND ${nextRound}${isFinalRound ? ' — The Final Treasure' : ''}
+              </h2>
+              <div class="grid sm:grid-cols-2 gap-4 text-left max-w-xl mx-auto mb-6">
+                <div class="bg-black/25 border border-amber-300/30 rounded-2xl p-4 font-semibold text-amber-100">
+                  🧽 1. Erase your previous answer.
+                </div>
+                <div class="bg-black/25 border border-amber-300/30 rounded-2xl p-4 font-semibold text-amber-100">
+                  🤫 2. Keep your character a secret.
+                </div>
+                <div class="bg-black/25 border border-amber-300/30 rounded-2xl p-4 font-semibold text-amber-100">
+                  💬 3. Discuss quietly with your group.
+                </div>
+                <div class="bg-black/25 border border-amber-300/30 rounded-2xl p-4 font-semibold text-amber-100">
+                  ✍️ 4. Write your new choice.
+                </div>
+              </div>
+              <p class="text-sm text-amber-200/90 italic">
+                All characters may freely choose any of the three locations!
+              </p>
+            </div>
+          </div>
+        `;
+      }
+
+      // 6. Final Challenge: Who is the Grinch?
+      if (stage === 'grinch_vote') {
+        return `
+          <div class="max-w-4xl mx-auto space-y-6 animate-pop">
+            <div class="holiday-card-crimson rounded-3xl p-8 sm:p-12 text-center border-2 border-amber-300">
+              <div class="text-6xl mb-3">🕵️👺</div>
+              <p class="uppercase tracking-widest text-amber-300 font-bold text-sm">Three Rounds Complete! Final Mission Challenge</p>
+              <h2 class="font-festive text-5xl sm:text-6xl font-bold text-white mt-2 mb-4">
+                WHO IS THE GRINCH?
+              </h2>
+              <p class="text-lg text-amber-100 max-w-2xl mx-auto mb-6">
+                Discuss with your group and write the <strong>Group Number (1–5)</strong> you think is the Grinch on your whiteboard. Do not vote for your own group!
+              </p>
+              <div class="grid sm:grid-cols-2 gap-4 max-w-2xl mx-auto text-left text-sm">
+                <div class="bg-emerald-950/75 border border-emerald-400/40 rounded-2xl p-4">
+                  <div class="font-bold text-emerald-300 mb-1">😇 Innocent Groups</div>
+                  <p class="text-emerald-100/90">Correctly identify the Grinch's group: <strong>+3 Bonus Points</strong></p>
+                </div>
+                <div class="bg-emerald-950/75 border border-lime-400/40 rounded-2xl p-4">
+                  <div class="font-bold text-lime-300 mb-1">👺 The Grinch</div>
+                  <p class="text-emerald-100/90">Remain undiscovered (including ties): <strong>+3 Bonus Points</strong></p>
+                </div>
+              </div>
+            </div>
+            ${renderPublicCharacterScoreboard()}
+          </div>
+        `;
+      }
+
+      // 7. Mission Complete Final Character Scoreboard
+      if (stage === 'mission_final') {
+        const discovered = gameState.votingSummary?.grinchDiscovered;
+        const rolesRevealed = Boolean(gameState.missionRolesRevealed);
+        return `
+          <div class="max-w-5xl mx-auto space-y-6 animate-pop">
+            <div class="holiday-card rounded-3xl p-8 text-center border-2 border-amber-400/60">
+              <div class="text-5xl mb-2">🎉🎄</div>
+              <h2 class="font-festive text-4xl sm:text-6xl font-bold text-amber-300">
+                MISSION ${gameState.missionNumber} COMPLETE!
+              </h2>
+              <p class="text-base sm:text-lg text-emerald-100 mt-2">
+                Voting Result: <strong class="text-amber-300">${discovered ? 'The Grinch was DISCOVERED by the class!' : 'The Grinch REMAINED UNDISCOVERED!'}</strong>
+              </p>
+              <p class="text-xs text-emerald-300/75 mt-1">
+                ${rolesRevealed
+                  ? 'All secret character identities for this mission have been revealed!'
+                  : 'All character points are saved to their secret group totals. Waiting for secret role reveal...'}
+              </p>
+            </div>
+
+            ${rolesRevealed ? renderProjectorSecretRolesRevealCard() : ''}
+
+            ${renderPublicCharacterScoreboard(false, true)}
+
+            <div class="grid lg:grid-cols-2 gap-6">
+              ${renderProjectorCumulativeGroupScoreboard()}
+              ${renderProjectorCompletedMissionsLog()}
+            </div>
+          </div>
+        `;
+      }
+
+      // 8. Grand Finale & Overall Champion
+      if (stage === 'grand_finale') {
+        const rankings = getRankedGroups();
+        const tb = gameState.tieBreaker || {};
+        const crownedGroup = tb.crownedGroup;
+        const currentWord = TIE_BREAKER_WORDS[tb.wordIndex || 0];
+
+        return `
+          <div class="max-w-5xl mx-auto space-y-8 animate-pop">
+            <!-- Champion Banner -->
+            <div class="holiday-card-crimson rounded-3xl p-8 sm:p-12 text-center border-4 border-amber-300 animate-gold-glow">
+              <div class="text-6xl sm:text-7xl mb-3">🏆👑🎄</div>
+              <p class="font-royal uppercase tracking-widest text-amber-300 text-sm sm:text-base font-bold">
+                The Great Christmas Treasure Hunt • Grand Finale
+              </p>
+              ${crownedGroup ? `
+                <h2 class="font-festive text-5xl sm:text-7xl font-bold text-white mt-3 mb-2">
+                  CONGRATULATIONS, GROUP ${crownedGroup}!
+                </h2>
+                <div class="inline-block px-6 py-2 rounded-full bg-amber-400 text-emerald-950 font-extrabold text-xl sm:text-2xl shadow-lg">
+                  GRAND CHRISTMAS CHAMPION • ${gameState.groupTotals[crownedGroup]} POINTS
+                </div>
+              ` : `
+                <h2 class="font-festive text-5xl sm:text-6xl font-bold text-amber-300 mt-3 mb-2">
+                  FIRST-PLACE TIE! CHRISTMAS SUDDEN DEATH!
+                </h2>
+                <p class="text-lg text-white">
+                  Tied Groups: <strong>${(tb.tiedGroups || []).map(g => `Group ${g}`).join(' & ')}</strong> (${rankings[0].total} Points)
+                </p>
+              `}
+            </div>
+
+            <!-- Sudden Death Unscramble Display if active and not yet resolved -->
+            ${tb.active && !crownedGroup ? `
+              <div class="holiday-card rounded-3xl p-8 text-center border-2 border-amber-400">
+                <span class="px-3 py-1 rounded-full bg-red-600 text-white text-xs font-bold uppercase">Final Tie-Breaker Challenge</span>
+                <h3 class="font-festive text-3xl sm:text-4xl text-amber-300 mt-2 mb-4">Unscramble the Christmas Word!</h3>
+                <div class="py-6 px-4 rounded-2xl bg-emerald-950/90 border border-amber-400/40 font-mono text-3xl sm:text-5xl font-extrabold tracking-widest text-white mb-4">
+                  ${currentWord.scrambled}
+                </div>
+                <p class="text-sm text-emerald-200/80 mb-3">Hint: ${currentWord.hint}</p>
+                ${tb.revealed ? `
+                  <div class="mt-4 inline-block px-6 py-3 rounded-2xl bg-emerald-600 text-white font-extrabold text-2xl animate-pop">
+                    Answer: ${currentWord.answer}
+                  </div>
+                ` : `
+                  <p class="text-xs text-amber-200/75 italic">First tied group to privately show the correct answer to the teacher wins!</p>
+                `}
+              </div>
+            ` : ''}
+
+            <!-- Final Ranked Group Scoreboard -->
+            <div class="holiday-card rounded-3xl overflow-hidden">
+              <div class="px-6 py-4 bg-emerald-950/90 border-b border-amber-400/30 flex items-center justify-between">
+                <h3 class="font-festive text-3xl text-amber-300">🏅 Final Overall Group Standings</h3>
+                <span class="text-xs text-emerald-200/75">${gameState.missionHistory.length} Mission(s) Completed</span>
+              </div>
+              <div class="divide-y divide-emerald-700/40">
+                ${rankings.map((item, idx) => {
+                  const isChamp = crownedGroup === item.group;
+                  const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                  return `
+                    <div class="px-6 py-4 flex items-center justify-between ${isChamp ? 'bg-amber-400/20' : ''}">
+                      <div class="flex items-center gap-4">
+                        <span class="text-2xl sm:text-3xl w-10 text-center font-bold">${rankMedal}</span>
+                        <div>
+                          <span class="text-xl sm:text-2xl font-extrabold ${isChamp ? 'text-amber-300' : 'text-white'}">
+                            Group ${item.group}
+                          </span>
+                          ${isChamp ? '<span class="ml-2 px-2.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-xs font-extrabold uppercase">Grand Champion</span>' : ''}
+                        </div>
+                      </div>
+                      <div class="text-2xl sm:text-3xl font-extrabold text-amber-300">
+                        ${item.total} <span class="text-sm font-normal text-emerald-200">pts</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            ${renderProjectorCompletedMissionsLog()}
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function renderProjectorSecretRolesRevealCard() {
+      return `
+        <div class="holiday-card-crimson rounded-3xl p-6 sm:p-8 border-2 border-amber-300 animate-pop">
+          <div class="text-center mb-5">
+            <span class="px-3 py-1 rounded-full bg-amber-400 text-emerald-950 text-xs font-extrabold uppercase tracking-wider">
+              🎭 Secret Identities Revealed
+            </span>
+            <h3 class="font-festive text-3xl sm:text-4xl font-bold text-white mt-2">
+              Who Was Each Character in Mission ${gameState.missionNumber}?
+            </h3>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
+            ${[1, 2, 3, 4, 5].map(g => {
+              const charId = gameState.assignments[g];
+              const meta = getCharacterMeta(charId);
+              const earned = gameState.missionScores[charId]?.total || 0;
+              return `
+                <div class="bg-emerald-950/90 border-2 border-amber-300/70 rounded-2xl p-4 text-center flex flex-col items-center justify-between shadow-lg">
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-extrabold mb-2">
+                    Group ${g}
+                  </span>
+                  <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${meta.color} border-2 border-amber-300 flex items-center justify-center text-3xl shadow-md mb-2">
+                    ${meta.emoji}
+                  </div>
+                  <div class="font-extrabold text-base text-white">${meta.name}</div>
+                  <div class="mt-2 font-extrabold text-sm text-amber-300">
+                    ${formatSignedPoints(earned)} pts
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProjectorCumulativeGroupScoreboard() {
+      const rankings = getRankedGroups();
+      return `
+        <div class="holiday-card rounded-3xl overflow-hidden">
+          <div class="px-6 py-4 bg-emerald-950/90 border-b border-amber-400/30 flex items-center justify-between">
+            <h3 class="font-festive text-2xl sm:text-3xl text-amber-300">🏆 Cumulative Group Totals</h3>
+            <span class="text-xs text-emerald-200/75">Carries Over</span>
+          </div>
+          <div class="p-4 space-y-2.5">
+            ${rankings.map((item, idx) => {
+              const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+              return `
+                <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-emerald-950/85 border border-emerald-600/40">
+                  <div class="flex items-center gap-3">
+                    <span class="text-lg font-extrabold w-7 text-center">${rankMedal}</span>
+                    <span class="font-extrabold text-white text-base sm:text-lg">Group ${item.group}</span>
+                  </div>
+                  <span class="font-extrabold text-lg sm:text-xl text-amber-300">${item.total} pts</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProjectorCompletedMissionsLog() {
+      const history = gameState.missionHistory || [];
+      return `
+        <div class="holiday-card rounded-3xl overflow-hidden">
+          <div class="px-6 py-4 bg-emerald-950/90 border-b border-amber-400/30 flex items-center justify-between">
+            <h3 class="font-festive text-2xl sm:text-3xl text-amber-300">📜 Completed Missions Log</h3>
+            <span class="text-xs text-emerald-200/75">${history.length} Completed</span>
+          </div>
+          <div class="p-4">
+            ${history.length === 0 ? `
+              <p class="text-sm text-emerald-200/70 italic text-center py-6">
+                Transfer mission points to record this mission in the completed log.
+              </p>
+            ` : `
+              <div class="space-y-3 max-h-72 overflow-y-auto pr-1">
+                ${history.slice().reverse().map(m => `
+                  <div class="p-3.5 rounded-2xl bg-emerald-950/80 border border-emerald-700/40 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-amber-300 text-sm">Mission ${m.mission}</span>
+                      <span class="text-xs text-emerald-300/75">Group Points Earned</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2 text-center">
+                      ${[1, 2, 3, 4, 5].map(g => {
+                        const charId = m.assignments?.[g];
+                        const meta = charId ? getCharacterMeta(charId) : null;
+                        return `
+                          <div class="bg-emerald-900/70 border border-emerald-600/30 rounded-xl p-2">
+                            <div class="text-xs font-bold text-emerald-200">G${g}</div>
+                            ${meta ? `<div class="text-xs mt-0.5" title="${meta.name}">${meta.emoji}</div>` : ''}
+                            <div class="font-extrabold text-sm text-white mt-0.5">${formatSignedPoints(m.groupScores[g] || 0)}</div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPublicCharacterScoreboard(showRoundDelta = false, showFullMissionBreakdown = false) {
+      const res = gameState.lastRoundResult;
+      return `
+        <div class="holiday-card rounded-3xl overflow-hidden">
+          <div class="px-6 py-4 bg-emerald-950/90 border-b border-amber-400/30 flex items-center justify-between">
+            <h3 class="font-festive text-2xl sm:text-3xl text-amber-300">⭐ Public Character Scoreboard (Mission ${gameState.missionNumber})</h3>
+            <span class="text-xs text-emerald-200/75">Resets after each mission</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-emerald-900/70 text-amber-200 text-xs uppercase tracking-wider">
+                  <th class="p-4">Character</th>
+                  ${showFullMissionBreakdown ? `
+                    <th class="p-4 text-center">R1</th>
+                    <th class="p-4 text-center">R2</th>
+                    <th class="p-4 text-center">R3</th>
+                    <th class="p-4 text-center">Bonus</th>
+                  ` : showRoundDelta && res ? `
+                    <th class="p-4 text-center">Previous</th>
+                    <th class="p-4 text-center">Round ${res.round}</th>
+                  ` : `
+                    <th class="p-4 text-center">R1</th>
+                    <th class="p-4 text-center">R2</th>
+                    <th class="p-4 text-center">R3</th>
+                  `}
+                  <th class="p-4 text-right">Mission Total</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-emerald-700/40">
+                ${CHARACTERS.map(c => {
+                  const sc = gameState.missionScores[c.id];
+                  const prevPts = res?.previousTotals?.[c.id] ?? 0;
+                  const roundPts = res?.points?.[c.id] ?? 0;
+                  return `
+                    <tr class="hover:bg-white/5 transition">
+                      <td class="p-4 flex items-center gap-3">
+                        <span class="text-2xl">${c.emoji}</span>
+                        <div>
+                          <div class="font-bold text-white text-base">${c.name}</div>
+                          <div class="text-xs text-emerald-300/70">${c.subtitle}</div>
+                        </div>
+                      </td>
+                      ${showFullMissionBreakdown ? `
+                        <td class="p-4 text-center font-semibold">${formatSignedPoints(sc.r1)}</td>
+                        <td class="p-4 text-center font-semibold">${formatSignedPoints(sc.r2)}</td>
+                        <td class="p-4 text-center font-semibold">${formatSignedPoints(sc.r3)}</td>
+                        <td class="p-4 text-center font-bold text-amber-300">${formatSignedPoints(sc.bonus)}</td>
+                      ` : showRoundDelta && res ? `
+                        <td class="p-4 text-center text-emerald-200/80 font-semibold">${prevPts}</td>
+                        <td class="p-4 text-center font-bold ${roundPts > 0 ? 'text-emerald-300' : roundPts < 0 ? 'text-red-400' : 'text-slate-300'}">
+                          ${formatSignedPoints(roundPts)}
+                        </td>
+                      ` : `
+                        <td class="p-4 text-center text-emerald-200/80">${gameState.roundNumber >= 1 && gameState.stage !== 'round_input' || gameState.roundNumber > 1 ? formatSignedPoints(sc.r1) : '—'}</td>
+                        <td class="p-4 text-center text-emerald-200/80">${gameState.roundNumber >= 2 && gameState.stage !== 'round_input' || gameState.roundNumber > 2 ? formatSignedPoints(sc.r2) : '—'}</td>
+                        <td class="p-4 text-center text-emerald-200/80">${gameState.roundNumber >= 3 && gameState.stage !== 'round_input' ? formatSignedPoints(sc.r3) : '—'}</td>
+                      `}
+                      <td class="p-4 text-right font-extrabold text-xl text-amber-300">
+                        ${sc.total}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // B. TEACHER'S PRIVATE CONTROL PANEL (Full Section 16 Checklist)
+    // -------------------------------------------------------------------------
+    function renderTeacherView() {
+      return `
+        <div class="grid lg:grid-cols-12 gap-6 items-start">
+          <!-- Left / Main Workflow Column (8 cols on desktop) -->
+          <div class="lg:col-span-8 space-y-6">
+            ${renderTeacherStageHeader()}
+            ${renderTeacherActiveStagePanel()}
+          </div>
+
+          <!-- Right / Persistent Private Teacher Sidebar (4 cols on desktop) -->
+          <div class="lg:col-span-4 space-y-6">
+            ${renderTeacherSecretMappingCard()}
+            ${renderTeacherCumulativeGroupScoreboard()}
+            ${renderTeacherPrivateHistory()}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherStageHeader() {
+      const stages = [
+        { id: 'setup', label: '1. Setup' },
+        { id: 'round_input', label: `2. Round ${gameState.roundNumber}` },
+        { id: 'round_reveal', label: '3. Reveal' },
+        { id: 'grinch_vote', label: '4. Grinch Vote' },
+        { id: 'mission_final', label: '5. Mission End' },
+        { id: 'grand_finale', label: '6. Finale' }
+      ];
+
+      return `
+        <div class="holiday-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${stages.map(s => {
+              const isCurrent = gameState.stage === s.id ||
+                (s.id === 'setup' && gameState.stage === 'character_swap') ||
+                (s.id === 'round_reveal' && (gameState.stage === 'round_scoreboard' || gameState.stage === 'round_reminder'));
+              return `
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isCurrent ? 'bg-amber-400 text-emerald-950' : 'bg-emerald-950/70 text-emerald-300/60'}">
+                  ${s.label}
+                </span>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="flex items-center gap-2">
+            ${gameState.stage !== 'grand_finale' && gameState.missionHistory.length > 0 ? `
+              <button onclick="triggerGrandFinale()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/50 text-xs font-bold transition">
+                🏆 End Game & Finale
+              </button>
+            ` : ''}
+            <button onclick="resetEntireGame()" class="px-3 py-1.5 rounded-xl bg-red-900/70 hover:bg-red-800 text-red-200 border border-red-500/40 text-xs font-bold transition">
+              🔄 Reset Class
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherActiveStagePanel() {
+      const stage = gameState.stage;
+
+      // 1. Setup or Character Swap
+      if (stage === 'setup' || stage === 'character_swap') {
+        const isSwap = stage === 'character_swap';
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-400/25 pb-4">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Teacher Private Setup</span>
+                <h2 class="font-festive text-3xl text-white">
+                  ${isSwap ? `Mission ${gameState.missionNumber} — Exchange Character Cards` : 'Mission 1 — Assign Secret Characters'}
+                </h2>
+              </div>
+              <button onclick="smartRotateRoles()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-xs sm:text-sm shadow-md transition">
+                ✨ Smart Rotate Roles (No Repeats)
+              </button>
+            </div>
+
+            <p class="text-sm text-emerald-100/85">
+              Assign one secret character card to each of the 5 student groups. Using <strong>Smart Rotate Roles</strong> follows the planned 5-mission rotation so every group plays all 5 characters before repeating.
+            </p>
+
+            <div class="space-y-3">
+              ${[1, 2, 3, 4, 5].map(g => {
+                const assigned = gameState.assignments[g];
+                const pastRoles = gameState.roleHistory[g] || [];
+                const alreadyPlayedInCycle = pastRoles.slice(Math.floor((gameState.missionNumber - 1) / 5) * 5).includes(assigned);
+
+                return `
+                  <div class="bg-emerald-950/75 border border-emerald-600/40 rounded-2xl p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+                    <div>
+                      <div class="font-extrabold text-base text-white">Group ${g}</div>
+                      <div class="text-xs text-emerald-300/75">
+                        Past roles: ${pastRoles.length ? pastRoles.join(', ') : 'None yet'}
+                        ${alreadyPlayedInCycle ? '<span class="ml-2 text-amber-300 font-bold">⚠️ Repeated in cycle</span>' : ''}
+                      </div>
+                    </div>
+                    <select onchange="updateAssignment(${g}, this.value)"
+                      class="bg-emerald-900 border border-amber-400/50 text-white rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-amber-400">
+                      ${CHARACTERS.map(c => `
+                        <option value="${c.id}" ${assigned === c.id ? 'selected' : ''}>
+                          ${c.emoji} ${c.name} (${c.subtitle})
+                        </option>
+                      `).join('')}
+                    </select>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="pt-2 flex justify-end">
+              <button onclick="startMission()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-extrabold text-base shadow-xl border border-amber-300/60 transition">
+                🎄 Start Mission ${gameState.missionNumber} — Round 1 →
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 2. Round Input Matrix
+      if (stage === 'round_input') {
+        const allSelected = [1, 2, 3, 4, 5].every(g => Boolean(gameState.currentChoices[gameState.assignments[g]]));
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-4">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Mission ${gameState.missionNumber} • Round ${gameState.roundNumber} of 3
+                </span>
+                <h2 class="font-festive text-3xl text-white">Record Secret Whiteboard Choices</h2>
+              </div>
+              <div class="text-xs bg-emerald-950/90 border border-amber-400/30 px-3 py-2 rounded-xl text-amber-200">
+                Santa Previous: <strong>${gameState.santaUsedLocations.length ? gameState.santaUsedLocations.join(', ') : 'None yet'}</strong>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              ${[1, 2, 3, 4, 5].map(groupNum => {
+                const charId = gameState.assignments[groupNum];
+                const c = getCharacterMeta(charId);
+                const selectedLoc = gameState.currentChoices[c.id];
+                return `
+                  <div class="bg-emerald-950/75 border border-emerald-600/40 rounded-2xl p-4">
+                    <div class="flex items-center justify-between mb-3">
+                      <div class="flex items-center gap-2.5">
+                        <span class="text-2xl">${c.emoji}</span>
+                        <div>
+                          <span class="font-extrabold text-white text-base">Group ${groupNum} - ${c.name}</span>
+                          <span class="ml-2 px-2 py-0.5 rounded-md border text-xs font-bold ${c.badge}">
+                            ${c.subtitle}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                      ${LOCATIONS.map(loc => {
+                        const isSelected = selectedLoc === loc.name;
+                        return `
+                          <button
+                            type="button"
+                            onclick="selectCharacterLocation('${c.id}', '${loc.name.replace("'", "\\'")}')"
+                            class="p-2.5 sm:p-3 rounded-xl border text-xs sm:text-sm font-bold transition flex flex-col items-center justify-center gap-1
+                              ${isSelected
+                                ? 'bg-amber-400 text-emerald-950 border-amber-200 shadow-md scale-[1.02]'
+                                : 'bg-emerald-900/70 hover:bg-emerald-800 text-emerald-100 border-emerald-600/40'}">
+                            <span class="text-lg">${loc.emoji}</span>
+                            <span>${loc.name}</span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <button
+              onclick="calculateAndStartReveal()"
+              class="w-full py-4 rounded-2xl font-extrabold text-base shadow-xl border transition
+                ${allSelected
+                  ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-amber-300'
+                  : 'bg-emerald-900/60 text-emerald-400/60 border-emerald-700/40 cursor-pointer'}">
+              ⚡ Calculate & Reveal Round ${gameState.roundNumber} Results
+            </button>
+          </div>
+        `;
+      }
+
+      // 3. Step-by-Step Character Reveal Controls
+      if (stage === 'round_reveal' && gameState.lastRoundResult) {
+        const res = gameState.lastRoundResult;
+        const step = gameState.revealStep || 1;
+        const allRevealed = step >= 5;
+
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-4">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Projector Story Reveal</span>
+                <h2 class="font-festive text-3xl text-white">Round ${gameState.roundNumber} — Character by Character</h2>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-200 text-xs font-bold">
+                Revealed ${step} of 5
+              </span>
+            </div>
+
+            <div class="space-y-2.5">
+              ${REVEAL_ORDER.map((cid, idx) => {
+                const c = getCharacterMeta(cid);
+                const revealed = idx < step;
+                const pts = res.points[cid];
+                return `
+                  <div class="p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${revealed ? 'bg-emerald-900/80 border-amber-400/60' : 'bg-emerald-950/60 border-emerald-700/40 opacity-70'}">
+                    <div class="flex items-center gap-3">
+                      <span class="text-2xl">${c.emoji}</span>
+                      <div>
+                        <div class="font-bold text-white text-sm">
+                          ${c.name} <span class="text-xs text-amber-300 font-normal">(${res.choices[cid]})</span>
+                        </div>
+                        <div class="text-xs text-emerald-100/90">${res.stories[cid]}</div>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-extrabold text-sm ${pts > 0 ? 'text-emerald-300' : pts < 0 ? 'text-red-400' : 'text-slate-300'}">
+                        ${formatSignedPoints(pts)} pts
+                      </span>
+                      <span class="text-xs px-2 py-0.5 rounded-md ${revealed ? 'bg-emerald-500/30 text-emerald-200' : 'bg-slate-700 text-slate-300'}">
+                        ${revealed ? 'Shown' : 'Hidden'}
+                      </span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex flex-wrap gap-3">
+              ${!allRevealed ? `
+                <button onclick="revealNextCharacter()" class="flex-1 py-3.5 px-5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-base shadow-lg transition">
+                  👁️ Reveal Next Character (${getCharacterMeta(REVEAL_ORDER[step]).name})
+                </button>
+                <button onclick="revealAllCharacters()" class="py-3.5 px-4 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-emerald-100 font-bold text-sm border border-emerald-500/40">
+                  Reveal All
+                </button>
+              ` : `
+                <button onclick="showRoundScoreboard()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-extrabold text-base shadow-xl border border-amber-300 transition">
+                  📊 Reveal Updated Scoreboard on Projector →
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Round Scoreboard & Transition
+      if (stage === 'round_scoreboard') {
+        const isRound3 = gameState.roundNumber === 3;
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Scoreboard Updated</span>
+              <h2 class="font-festive text-3xl text-white">Round ${gameState.roundNumber} Standings Displayed</h2>
+            </div>
+
+            ${renderPublicCharacterScoreboard(true)}
+
+            <button onclick="proceedAfterScoreboard()" class="w-full py-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-base shadow-xl transition">
+              ${isRound3
+                ? '🕵️ Proceed to Final Challenge: Who is the Grinch? →'
+                : `📣 Show "Get Ready for Round ${gameState.roundNumber + 1}" Reminder →`}
+            </button>
+          </div>
+        `;
+      }
+
+      // 5. Round 2 / Round 3 Reminder Screen
+      if (stage === 'round_reminder') {
+        const nextRound = gameState.roundNumber + 1;
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="bg-red-950/70 border border-amber-400/50 rounded-2xl p-6 text-center">
+              <div class="text-4xl mb-2">📣</div>
+              <h2 class="font-festive text-3xl text-amber-300">Projector Showing: Get Ready for Round ${nextRound}!</h2>
+              <p class="text-sm text-emerald-100/90 mt-2">
+                Give students a moment to erase their whiteboards, discuss quietly, and write their Round ${nextRound} choice.
+              </p>
+            </div>
+            <button onclick="startNextRound()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-extrabold text-base shadow-xl border border-amber-300/60 transition">
+              ✍️ Open Round ${nextRound} Input Matrix →
+            </button>
+          </div>
+        `;
+      }
+
+      // 6. Final Challenge: Who is the Grinch? Voting
+      if (stage === 'grinch_vote') {
+        const grinchGroup = Object.keys(gameState.assignments).find(g => gameState.assignments[g] === 'Grinch');
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/25 pb-4">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Final Mission Challenge</span>
+                <h2 class="font-festive text-3xl text-white">🕵️ Record Secret "Who is the Grinch?" Votes</h2>
+              </div>
+              <span class="px-3 py-1 rounded-xl bg-lime-500/20 border border-lime-400/40 text-lime-200 text-xs font-bold">
+                Actual Grinch: Group ${grinchGroup}
+              </span>
+            </div>
+
+            <p class="text-sm text-emerald-100/85">
+              Each group writes a Group Number (1–5) on their whiteboard. Groups cannot vote for themselves.
+            </p>
+
+            <div class="space-y-3">
+              ${[1, 2, 3, 4, 5].map(voter => {
+                const voterChar = getCharacterMeta(gameState.assignments[voter]);
+                const currentVote = Number(gameState.grinchVotes[voter]);
+                return `
+                  <div class="bg-emerald-950/75 border border-emerald-600/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <span class="font-extrabold text-white">Group ${voter}</span>
+                      <span class="ml-2 text-xs text-emerald-300/80">(${voterChar.emoji} ${voterChar.name})</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      ${[1, 2, 3, 4, 5].map(target => {
+                        const isSelf = voter === target;
+                        const isChosen = currentVote === target;
+                        return `
+                          <button
+                            type="button"
+                            ${isSelf ? 'disabled' : ''}
+                            onclick="recordGrinchVote(${voter}, ${target})"
+                            class="w-10 h-10 rounded-xl font-extrabold text-sm border transition
+                              ${isSelf
+                                ? 'bg-slate-900/50 border-slate-700/40 text-slate-600 cursor-not-allowed'
+                                : isChosen
+                                  ? 'bg-amber-400 text-emerald-950 border-amber-200 shadow-md'
+                                  : 'bg-emerald-900/70 hover:bg-emerald-800 text-emerald-100 border-emerald-600/40'}">
+                            G${target}
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <button onclick="calculateGrinchVotingBonus()" class="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white font-extrabold text-base shadow-xl border border-amber-300 transition">
+              🎁 Calculate Voting Bonuses & Reveal Final Mission Scores →
+            </button>
+          </div>
+        `;
+      }
+
+      // 7. Mission Final Scoring & One-Time Transfer
+      if (stage === 'mission_final') {
+        const vs = gameState.votingSummary;
+        const rolesRevealed = Boolean(gameState.missionRolesRevealed);
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="border-b border-amber-400/25 pb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Mission ${gameState.missionNumber} Complete</span>
+              <h2 class="font-festive text-3xl text-white">Final Mission Scoreboard & Group Point Transfer</h2>
+            </div>
+
+            ${vs ? `
+              <div class="bg-emerald-950/80 border border-amber-400/35 rounded-2xl p-4 space-y-2 text-sm">
+                <div class="font-bold text-amber-300">
+                  🕵️ Voting Breakdown (Grinch was Group ${vs.grinchGroup} — ${vs.grinchDiscovered ? 'DISCOVERED' : 'UNDISCOVERED'}):
+                </div>
+                <div class="grid sm:grid-cols-5 gap-2 text-xs">
+                  ${[1, 2, 3, 4, 5].map(g => {
+                    const out = vs.groupOutcomes[g];
+                    return `
+                      <div class="bg-emerald-900/60 border border-emerald-600/30 rounded-xl p-2.5">
+                        <div class="font-bold text-white">Group ${g}</div>
+                        <div class="text-emerald-200/80">Voted: G${out.votedFor}</div>
+                        <div class="font-extrabold text-amber-300 mt-1">+${out.bonus} bonus</div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            ${renderPublicCharacterScoreboard(false, true)}
+
+            <!-- Reveal Secret Roles on Projector Button -->
+            <div class="p-4 rounded-2xl border ${rolesRevealed ? 'bg-red-950/60 border-amber-300' : 'bg-emerald-950/80 border-amber-400/40'} flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div class="font-bold text-white text-sm">
+                  ${rolesRevealed ? '🎭 Secret Group Roles Are Shown on Projector' : '🎭 Reveal Secret Group Roles on Projector'}
+                </div>
+                <div class="text-xs text-emerald-200/80">
+                  Show which group played Santa, Grinch, Reindeer Police, Elf, and Snowman before starting the next mission.
+                </div>
+              </div>
+              <button
+                onclick="toggleMissionRolesReveal()"
+                class="px-5 py-3 rounded-xl font-extrabold text-sm transition border
+                  ${rolesRevealed
+                    ? 'bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border-emerald-500/40'
+                    : 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-amber-300 shadow-lg'}">
+                ${rolesRevealed ? '🙈 Hide Secret Roles' : '👁️ Reveal Secret Roles on Projector'}
+              </button>
+            </div>
+
+            <!-- Step 1: One-Time Transfer Button -->
+            <div class="p-4 rounded-2xl border ${gameState.pointsTransferred ? 'bg-emerald-900/50 border-emerald-400/50' : 'bg-amber-500/15 border-amber-400'} flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div class="font-bold text-white text-sm">
+                  ${gameState.pointsTransferred ? '✅ Mission Points Transferred to Group Totals!' : '⚠️ Transfer Mission Points to Group Totals'}
+                </div>
+                <div class="text-xs text-emerald-200/80">
+                  ${gameState.pointsTransferred
+                    ? 'Scores are locked into cumulative group totals.'
+                    : 'Transfers each character’s final mission total to its assigned group exactly once.'}
+                </div>
+              </div>
+              <button
+                onclick="transferMissionPointsToGroups()"
+                ${gameState.pointsTransferred ? 'disabled' : ''}
+                class="px-5 py-3 rounded-xl font-extrabold text-sm transition
+                  ${gameState.pointsTransferred
+                    ? 'bg-emerald-700/60 text-emerald-200 cursor-not-allowed'
+                    : 'bg-amber-400 hover:bg-amber-300 text-emerald-950 shadow-lg'}">
+                ${gameState.pointsTransferred ? '✓ Saved to Group Totals' : '📥 Transfer Points to Group Totals'}
+              </button>
+            </div>
+
+            <!-- Step 2: Continue Playing or End Game -->
+            <div class="grid sm:grid-cols-2 gap-4 pt-2">
+              <button
+                onclick="prepareNextMissionSwap()"
+                ${!gameState.pointsTransferred ? 'disabled' : ''}
+                class="py-4 px-5 rounded-2xl font-extrabold text-sm sm:text-base transition border
+                  ${gameState.pointsTransferred
+                    ? 'bg-emerald-700 hover:bg-emerald-600 text-white border-emerald-400 shadow-lg'
+                    : 'bg-slate-800/50 text-slate-500 border-slate-700 cursor-not-allowed'}">
+                🔄 Exchange Cards & Start Mission ${gameState.missionNumber + 1}
+              </button>
+
+              <button
+                onclick="triggerGrandFinale()"
+                ${!gameState.pointsTransferred ? 'disabled' : ''}
+                class="py-4 px-5 rounded-2xl font-extrabold text-sm sm:text-base transition border
+                  ${gameState.pointsTransferred
+                    ? 'bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white border-amber-300 shadow-lg'
+                    : 'bg-slate-800/50 text-slate-500 border-slate-700 cursor-not-allowed'}">
+                🏆 End Game & Reveal Grand Champion
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 8. Grand Finale Teacher Controls (including Tie-Breaker)
+      if (stage === 'grand_finale') {
+        const tb = gameState.tieBreaker || {};
+        const currentWord = TIE_BREAKER_WORDS[tb.wordIndex || 0];
+
+        return `
+          <div class="holiday-card rounded-3xl p-6 space-y-6 animate-pop">
+            <div class="border-b border-amber-400/25 pb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Grand Finale Active</span>
+              <h2 class="font-festive text-3xl text-white">🏆 Overall Champion & Tie-Breaker Controls</h2>
+            </div>
+
+            ${tb.active ? `
+              <div class="bg-red-950/70 border-2 border-amber-400 rounded-2xl p-5 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-bold text-amber-300 text-lg">⚡ Christmas Sudden Death Tie-Breaker</h3>
+                  <span class="text-xs bg-amber-400/20 text-amber-200 px-2.5 py-1 rounded-lg font-bold">
+                    Tied: ${(tb.tiedGroups || []).map(g => `Group ${g}`).join(', ')}
+                  </span>
+                </div>
+
+                <div class="bg-emerald-950/90 p-4 rounded-xl border border-emerald-600/40">
+                  <div class="text-xs text-emerald-300">Current Scramble on Projector:</div>
+                  <div class="font-mono text-2xl font-extrabold text-white mt-1">${currentWord.scrambled}</div>
+                  <div class="text-xs text-amber-300 mt-1">Secret Answer: <strong>${currentWord.answer}</strong></div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="revealTieBreakerAnswer()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs">
+                    👁️ Show Answer on Projector
+                  </button>
+                  <button onclick="nextTieBreakerWord()" class="px-4 py-2 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/40 font-bold text-xs">
+                    🔀 Next Scramble Word
+                  </button>
+                </div>
+
+                <div class="pt-2 border-t border-amber-400/20">
+                  <div class="text-xs font-bold text-amber-200 mb-2">Crown Sudden Death Winner:</div>
+                  <div class="flex flex-wrap gap-2">
+                    ${(tb.tiedGroups || []).map(g => `
+                      <button onclick="crownTieBreakerWinner(${g})"
+                        class="px-4 py-2.5 rounded-xl font-extrabold text-sm transition ${tb.crownedGroup === g ? 'bg-amber-400 text-emerald-950' : 'bg-emerald-800 hover:bg-emerald-700 text-white border border-amber-300/40'}">
+                        👑 Crown Group ${g}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            ` : `
+              <div class="bg-emerald-950/80 border border-amber-400/40 rounded-2xl p-6 text-center">
+                <div class="text-4xl mb-2">👑</div>
+                <h3 class="font-festive text-3xl text-amber-300">Group ${tb.crownedGroup} is the Grand Christmas Champion!</h3>
+                <p class="text-sm text-emerald-100/85 mt-1">The Projector View is displaying the final ranked group scoreboard.</p>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function renderTeacherSecretMappingCard() {
+      return `
+        <div class="holiday-card rounded-3xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-amber-300 text-sm uppercase tracking-wider">🔒 Secret Group Roles (M${gameState.missionNumber})</h3>
+            <span class="text-[11px] text-emerald-300/70">Teacher Only</span>
+          </div>
+          <div class="space-y-2">
+            ${[1, 2, 3, 4, 5].map(g => {
+              const charId = gameState.assignments[g];
+              const meta = getCharacterMeta(charId);
+              return `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-950/80 border border-emerald-700/40 text-sm">
+                  <span class="font-bold text-white">Group ${g}</span>
+                  <span class="px-2.5 py-0.5 rounded-lg border text-xs font-bold ${meta.badge}">
+                    ${meta.emoji} ${meta.name}
+                  </span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherCumulativeGroupScoreboard() {
+      const rankings = getRankedGroups();
+      return `
+        <div class="holiday-card rounded-3xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold text-amber-300 text-sm uppercase tracking-wider">🏆 Cumulative Group Totals</h3>
+            <span class="text-[11px] text-emerald-300/70">Never Resets</span>
+          </div>
+          <div class="space-y-2">
+            ${rankings.map((item, idx) => `
+              <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-950/85 border border-emerald-600/40">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xs font-extrabold w-5 h-5 rounded-full bg-amber-400/20 text-amber-300 flex items-center justify-center">
+                    ${idx + 1}
+                  </span>
+                  <span class="font-bold text-white text-sm">Group ${item.group}</span>
+                </div>
+                <span class="font-extrabold text-base text-amber-300">${item.total} pts</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherPrivateHistory() {
+      const history = gameState.missionHistory || [];
+      return `
+        <div class="holiday-card rounded-3xl p-5">
+          <h3 class="font-bold text-amber-300 text-sm uppercase tracking-wider mb-3">📜 Completed Missions Log</h3>
+          ${history.length === 0 ? `
+            <p class="text-xs text-emerald-200/65 italic">No completed missions recorded yet.</p>
+          ` : `
+            <div class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+              ${history.slice().reverse().map(m => `
+                <div class="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700/40 text-xs space-y-1">
+                  <div class="font-bold text-amber-300">Mission ${m.mission}</div>
+                  <div class="grid grid-cols-5 gap-1 text-center pt-1">
+                    ${[1, 2, 3, 4, 5].map(g => `
+                      <div class="bg-emerald-900/70 rounded p-1">
+                        <div class="text-[10px] text-emerald-300">G${g}</div>
+                        <div class="font-bold text-white">${formatSignedPoints(m.groupScores[g] || 0)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. AMBIENT FALLING SNOW ANIMATION
+    // =========================================================================
+    function initSnowfall() {
+      const canvas = document.getElementById('snow-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
+
+      window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const flakes = Array.from({ length: 65 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 2.8 + 1,
+        d: Math.random() * 0.8 + 0.3,
+        drift: Math.random() * 0.6 - 0.3
+      }));
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        for (const f of flakes) {
+          ctx.moveTo(f.x, f.y);
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+
+        for (const f of flakes) {
+          f.y += f.d;
+          f.x += f.drift;
+          if (f.y > height) {
+            f.y = -5;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width) f.x = 0;
+          if (f.x < 0) f.x = width;
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+
+    // Boot application immediately and on window load
+    initSnowfall();
+    initFirebase();
+  </script>
+</body>
+</html>
